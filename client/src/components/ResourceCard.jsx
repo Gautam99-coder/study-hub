@@ -17,7 +17,7 @@ const typeIcon = (type) => {
   }
 };
 
-const ResourceCard = ({ resource, onLike, isAdmin, onPin, onDelete, onCommentOpen }) => {
+const ResourceCard = ({ resource, onLike, isAdmin, onPin, onDelete, onCommentOpen, hideDelete }) => {
   const { user } = useAuth();
   const {
     _id, title, description, type = 'link', url,
@@ -144,7 +144,7 @@ const ResourceCard = ({ resource, onLike, isAdmin, onPin, onDelete, onCommentOpe
           )}
 
           {/* Delete (owner or admin) */}
-          {(user && (uploadedBy?._id === user.id || isAdmin)) && (
+          {(!hideDelete && user && (uploadedBy?._id === user.id || isAdmin)) && (
             <button className="btn btn-danger btn-sm" onClick={handleDelete} style={{ padding: '5px 10px' }}>
               ×
             </button>

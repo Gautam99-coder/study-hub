@@ -4,18 +4,23 @@ import toast from 'react-hot-toast';
 import { FiX, FiUserPlus, FiLock } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
-const JoinGroupModal = ({ group, onClose }) => {
-  const [code, setCode]       = useState('');
+const JoinGroupModal = ({ group, onClose, onRequested }) => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleJoin = async () => {
     setLoading(true);
     try {
-      await api.post(`/groups/${group._id}/join`, { accessCode: code });
-      toast.success(`Joined "${group.name}"! 🎉`);
+      if (group.type === 'private') {
+        await api.post(`/groups/${group._id}/requestJoin`);
+        toast.success(`Request sent to join "${group.name}"!`);
+        if (onRequested) onRequested();
+      } else {
+        await api.post(`/groups/${group._id}/join`);
+        toast.success(`Joined "${group.name}"! 🎉`);
+      }
       onClose();
-      navigate(`/groups/${group._id}`);
+      if (group.type !== 'private') navigate(`/groups/${group._id}`);
     } catch (err) {
       toast.error(err.response?.data?.msg || 'Failed to join');
     } finally { setLoading(false); }
@@ -34,29 +39,19 @@ const JoinGroupModal = ({ group, onClose }) => {
         </p>
 
         {group.type === 'private' && (
-          <div className="form-group" style={{ marginBottom: 24 }}>
-            <label className="form-label">
-              <FiLock style={{ display: 'inline', marginRight: 6 }} />
-              Access Code
-            </label>
-            <input
-              className="input-field"
-              placeholder="Enter the group access code"
-              value={code}
-              onChange={e => setCode(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleJoin()}
-            />
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
-              This is a private group. Ask the group admin for the access code.
+          <div style={{ marginBottom: 24, padding: 16, background: 'rgba(239,68,68,0.1)', borderRadius: 8, border: '1px solid rgba(239,68,68,0.3)' }}>
+            <h4 style={{ color: '#f87171', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><FiLock /> Private Group</h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              This is a private group. Your request must be approved by the admin before you can view resources and chat.
             </p>
           </div>
         )}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleJoin} disabled={loading || (group.type === 'private' && !code.trim())}>
+          <button className="btn btn-primary" onClick={handleJoin} disabled={loading}>
             <FiUserPlus />
-            {loading ? 'Joining…' : 'Join Group'}
+            {loading ? 'Processing…' : (group.type === 'private' ? 'Request to Join' : 'Join Group')}
           </button>
         </div>
       </div>
