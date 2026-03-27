@@ -8,6 +8,9 @@ const userSchema = new mongoose.Schema(
     avatar: { type: String, default: "" },
     bio: { type: String, default: "" },
     semester: { type: String, default: "" },
+    streamCategory: { type: String, default: "" },
+    role: { type: String, enum: ["user", "admin"], default: "user" },
+    isBanned: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

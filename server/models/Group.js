@@ -8,8 +8,11 @@ const groupSchema = new mongoose.Schema(
     accessCode: { type: String, default: "" }, // only for private groups
     tags: [{ type: String }],
     semester: { type: String, default: "" },
+    streamCategory: { type: String, default: "" },
+    subCategory: { type: String, default: "" },
     admin: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    joinRequests: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     coverImage: { type: String, default: "" },
   },
   { timestamps: true }
