@@ -1,17 +1,46 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
-import { FiSettings, FiGlobe, FiLock } from 'react-icons/fi';
-
-const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6', 'Sem 7', 'Sem 8', 'Other'];
+import { FiSettings, FiUpload } from 'react-icons/fi';
+import { SEMESTERS } from '../utils/constants';
 
 const EditGroup = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    api.get('/categories').then(res => setCategories(res.data)).catch(console.error);
+  }, []);
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      return toast.error('Image must be less than 5MB');
+    }
+
+    setUploadingImage(true);
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onloadend = () => {
+      setForm(f => ({ ...f, coverImage: reader.result }));
+      setUploadingImage(false);
+      toast.success('Cover image attached!');
+    };
+    reader.onerror = () => {
+      setUploadingImage(false);
+      toast.error('Failed to read file');
+    };
+  };
 
   useEffect(() => {
     const fetchGroup = async () => {
@@ -23,6 +52,8 @@ const EditGroup = () => {
           type: data.type,
           tags: data.tags.join(', '),
           semester: data.semester || '',
+          streamCategory: data.streamCategory || '',
+          subCategory: data.subCategory || '',
           coverImage: data.coverImage || ''
         });
       } catch (err) {
@@ -39,7 +70,15 @@ const EditGroup = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return toast.error('Group name is required');
+    const newErrors = {};
+    if (!form.name.trim()) newErrors.name = 'Group name is required';
+    if (!form.streamCategory) newErrors.streamCategory = 'Stream Category is required';
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+    setErrors({});
 
     setSaving(true);
     try {
@@ -69,16 +108,36 @@ const EditGroup = () => {
       </header>
 
       <div className="glass-card" style={{ maxWidth: 600, margin: '0 auto', padding: 32 }}>
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 24 }} noValidate>
           
           <div className="form-group">
             <label className="form-label">Group Name *</label>
-            <input className="input-field" value={form.name} onChange={e => set('name', e.target.value)} />
+            <input className="input-field" value={form.name} onChange={e => { set('name', e.target.value); setErrors(err => ({...err, name: ''})) }} required style={{ borderColor: errors.name ? '#ef4444' : '' }} />
+            {errors.name && <div style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: 4 }}>{errors.name}</div>}
           </div>
 
           <div className="form-group">
             <label className="form-label">Description</label>
             <textarea className="input-field" rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <div className="form-group">
+              <label className="form-label">Stream Category</label>
+              <select className="input-field" value={form.streamCategory} onChange={e => { set('streamCategory', e.target.value); set('subCategory', ''); setErrors(err => ({...err, streamCategory: ''})) }} required style={{ borderColor: errors.streamCategory ? '#ef4444' : '' }}>
+                <option value="">Select Category...</option>
+                {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
+              </select>
+              {errors.streamCategory && <div style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: 4 }}>{errors.streamCategory}</div>}
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Sub-Category</label>
+              <select className="input-field" value={form.subCategory} onChange={e => set('subCategory', e.target.value)} disabled={!form.streamCategory}>
+                <option value="">Select Sub-Category...</option>
+                {form.streamCategory && categories.find(c => c.name === form.streamCategory)?.subCategories.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
@@ -97,8 +156,26 @@ const EditGroup = () => {
           </div>
 
           <div className="form-group">
-             <label className="form-label">Cover Image URL</label>
-             <input className="input-field" value={form.coverImage} onChange={e => set('coverImage', e.target.value)} />
+             <label className="form-label">Cover Image</label>
+             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  ref={fileInputRef} 
+                  style={{ display: 'none' }} 
+                  onChange={handleImageUpload} 
+                />
+                <button 
+                  type="button" 
+                  className="btn btn-ghost" 
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingImage}
+                >
+                  <FiUpload /> {uploadingImage ? 'Loading...' : 'Upload Cover Image'}
+                </button>
+                {uploadingImage && <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />}
+                {form.coverImage && form.coverImage.length > 200 && <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Image loaded (Base64)</span>}
+              </div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>

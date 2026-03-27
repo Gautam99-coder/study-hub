@@ -53,7 +53,7 @@ const GroupDetail = () => {
   if (!group) return null;
 
   const isMember = user ? group.members.some(m => m._id === user.id) : false;
-  const isAdmin  = user && group.admin._id === user.id;
+  const isAdmin  = user && (group.admin._id === user.id || user.role === 'admin');
 
   const handleJoinClick = () => {
     if (!user) return navigate('/login');
@@ -87,6 +87,37 @@ const GroupDetail = () => {
       navigate('/dashboard');
     } catch {
       toast.error('Could not delete group');
+    }
+  };
+
+  const handleRemoveMember = async (userId) => {
+    if (!window.confirm('Are you sure you want to remove this member?')) return;
+    try {
+      await api.post(`/groups/${id}/removeUser`, { userId });
+      toast.success('Member removed');
+      fetchGroup();
+    } catch (err) {
+      toast.error(err.response?.data?.msg || 'Could not remove member');
+    }
+  };
+
+  const handleAcceptRequest = async (userId) => {
+    try {
+      await api.post(`/groups/${id}/acceptRequest`, { userId });
+      toast.success('Request accepted');
+      fetchGroup();
+    } catch (err) {
+      toast.error(err.response?.data?.msg || 'Could not accept');
+    }
+  };
+
+  const handleRejectRequest = async (userId) => {
+    try {
+      await api.post(`/groups/${id}/rejectRequest`, { userId });
+      toast.success('Request rejected');
+      fetchGroup();
+    } catch (err) {
+      toast.error(err.response?.data?.msg || 'Could not reject');
     }
   };
 
@@ -137,7 +168,11 @@ const GroupDetail = () => {
 
           <div style={{ display: 'flex', gap: 10 }}>
             {!isMember ? (
-              <button className="btn btn-primary" onClick={handleJoinClick}>Join Group</button>
+              group.isPending ? (
+                <button className="btn" disabled style={{ background: 'rgba(255,255,255,0.1)', cursor: 'not-allowed' }}>Pending Approval</button>
+              ) : (
+                <button className="btn btn-primary" onClick={handleJoinClick}>Join Group</button>
+              )
             ) : (
               isAdmin ? (
                 <>
@@ -232,12 +267,8 @@ const GroupDetail = () => {
 
                 {isAdmin && group.type === 'private' && (
                   <div style={{ marginTop: 24, padding: 16, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 12 }}>
-                    <h4 style={{ color: '#f87171', fontSize: '0.9rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><FiLock /> Private Access Code</h4>
-                    <div style={{ display: 'flex', gap: 10 }}>
-                       <input className="input-field" value={group.accessCode} readOnly style={{ letterSpacing: 1, fontFamily: 'monospace' }} />
-                       <button className="btn btn-ghost" onClick={() => { navigator.clipboard.writeText(group.accessCode); toast.success('Copied!'); }}>Copy</button>
-                    </div>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 8 }}>Share this code with students you want to join your group.</p>
+                    <h4 style={{ color: '#f87171', fontSize: '0.9rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><FiLock /> Private Group</h4>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 8 }}>This group is private. Users must request to join, and you can approve them in the sidebar.</p>
                   </div>
                 )}
               </div>
@@ -245,7 +276,28 @@ const GroupDetail = () => {
           </div>
 
           {/* Sidebar - Members */}
-          <div style={{ flex: '1 1 300px', maxWidth: 400 }}>
+          <div style={{ flex: '1 1 300px', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {/* Join Requests */}
+            {isAdmin && group.joinRequests?.length > 0 && (
+              <div className="glass-card" style={{ padding: 20, border: '1px solid rgba(239,68,68,0.3)' }}>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, color: '#f87171' }}>
+                  <FiLock /> Pending Requests ({group.joinRequests.length})
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {group.joinRequests.map(r => (
+                    <div key={r._id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px', background: 'rgba(255,255,255,0.02)', borderRadius: 8 }}>
+                      <div className="avatar avatar-sm">{r.avatar ? <img src={r.avatar} alt=""/> : r.name[0]}</div>
+                      <span style={{ fontSize: '0.95rem', fontWeight: 500, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button className="btn btn-primary btn-sm" style={{ padding: '2px 8px', fontSize: '0.7rem' }} onClick={() => handleAcceptRequest(r._id)}>Accept</button>
+                        <button className="btn btn-ghost btn-sm" style={{ padding: '2px 8px', fontSize: '0.7rem', color: '#f87171' }} onClick={() => handleRejectRequest(r._id)}>Reject</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="glass-card" style={{ padding: 20 }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <FiUsers /> Members ({group.members.length})
@@ -256,8 +308,17 @@ const GroupDetail = () => {
                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                     <div className="avatar avatar-sm">{m.avatar ? <img src={m.avatar} alt=""/> : m.name[0]}</div>
-                    <span style={{ fontSize: '0.95rem', fontWeight: 500, flex: 1 }}>{m.name}</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: 500, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
                     {m._id === group.admin._id && <span className="badge badge-purple" style={{ fontSize: '0.6rem', padding: '2px 6px' }}>Admin</span>}
+                    {isAdmin && m._id !== group.admin._id && (
+                      <button 
+                        className="btn btn-danger btn-sm" 
+                        style={{ padding: '2px 6px', fontSize: '0.7rem' }}
+                        onClick={() => handleRemoveMember(m._id)}
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -267,7 +328,7 @@ const GroupDetail = () => {
       </div>
 
       {showAddResource && <AddResourceModal groupId={group._id} onClose={() => setShowAddResource(false)} onAdded={fetchResources} />}
-      {showJoinModal && <JoinGroupModal group={group} onClose={() => setShowJoinModal(false)} />}
+      {showJoinModal && <JoinGroupModal group={group} onClose={() => setShowJoinModal(false)} onRequested={fetchGroup} />}
     </div>
   );
 };

@@ -3,6 +3,7 @@ import api from '../api/axios';
 import GroupCard from '../components/GroupCard';
 import SearchBar from '../components/SearchBar';
 import { FiFilter } from 'react-icons/fi';
+import { SEMESTERS } from '../utils/constants';
 
 const GroupList = () => {
   const [groups, setGroups] = useState([]);
@@ -11,7 +12,14 @@ const GroupList = () => {
   // Filters
   const [search, setSearch] = useState('');
   const [semester, setSemester] = useState('');
+  const [streamCategory, setStreamCategory] = useState('');
+  const [subCategory, setSubCategory] = useState('');
+  const [categories, setCategories] = useState([]);
   
+  useEffect(() => {
+    api.get('/categories').then(res => setCategories(res.data)).catch(console.error);
+  }, []);
+
   useEffect(() => {
     const fetchGroups = async () => {
       setLoading(true);
@@ -19,6 +27,8 @@ const GroupList = () => {
         const query = new URLSearchParams();
         if (search) query.append('search', search);
         if (semester) query.append('semester', semester);
+        if (streamCategory) query.append('streamCategory', streamCategory);
+        if (subCategory) query.append('subCategory', subCategory);
         
         const { data } = await api.get(`/groups?${query.toString()}`);
         setGroups(data);
@@ -32,7 +42,7 @@ const GroupList = () => {
     // debounce fetching
     const t = setTimeout(fetchGroups, 300);
     return () => clearTimeout(t);
-  }, [search, semester]);
+  }, [search, semester, streamCategory, subCategory]);
 
   return (
     <div className="page">
@@ -48,16 +58,38 @@ const GroupList = () => {
             <SearchBar onSearch={setSearch} placeholder="Search groups by name..." />
           </div>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <FiFilter style={{ color: 'var(--text-muted)' }} />
+
             <select 
               className="input-field" 
-              style={{ width: 140, padding: '10px 14px' }}
+              style={{ padding: '10px 14px', flex: 1, minWidth: 160 }}
+              value={streamCategory} 
+              onChange={e => { setStreamCategory(e.target.value); setSubCategory(''); }}
+            >
+              <option value="">All Categories</option>
+              {categories.map(c => <option key={c._id} value={c.name}>{c.name}</option>)}
+            </select>
+
+            <select 
+              className="input-field" 
+              style={{ padding: '10px 14px', flex: 1, minWidth: 160 }}
+              value={subCategory} 
+              onChange={e => setSubCategory(e.target.value)}
+              disabled={!streamCategory}
+            >
+              <option value="">All Sub-Categories</option>
+              {streamCategory && categories.find(c => c.name === streamCategory)?.subCategories.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+
+            <select 
+              className="input-field" 
+              style={{ padding: '10px 14px', flex: 1, minWidth: 140 }}
               value={semester} 
               onChange={e => setSemester(e.target.value)}
             >
               <option value="">All Semesters</option>
-              {['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6', 'Sem 7', 'Sem 8'].map(s => (
+              {SEMESTERS.map(s => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
