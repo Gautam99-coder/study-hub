@@ -1,23 +1,18 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
-const groupSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-    trim: true,
+const groupSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
+    type: { type: String, enum: ["public", "private"], default: "public" },
+    accessCode: { type: String, default: "" }, // only for private groups
+    tags: [{ type: String }],
+    semester: { type: String, default: "" },
+    admin: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    coverImage: { type: String, default: "" },
   },
-  description: {
-    type: String,
-    default: '',
-  },
-  members: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-  }],
-  resources: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Resource',
-  }],
-}, { timestamps: true });
+  { timestamps: true }
+);
 
-module.exports = mongoose.model('Group', groupSchema);
+module.exports = mongoose.model("Group", groupSchema);
