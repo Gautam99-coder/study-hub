@@ -32,7 +32,7 @@ exports.deleteComment = async (req, res) => {
   try {
     const comment = await Comment.findById(req.params.id);
     if (!comment) return res.status(404).json({ msg: "Comment not found" });
-    if (comment.author.toString() !== req.user.id)
+    if (comment.author.toString() !== req.user.id && req.user.role !== "admin")
       return res.status(403).json({ msg: "Not authorized" });
     await comment.deleteOne();
     res.json({ msg: "Comment deleted" });

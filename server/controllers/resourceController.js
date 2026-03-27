@@ -81,7 +81,8 @@ exports.updateResource = async (req, res) => {
     const group = await Group.findById(resource.group);
     const isOwner = resource.uploadedBy.toString() === req.user.id;
     const isAdmin = group && group.admin.toString() === req.user.id;
-    if (!isOwner && !isAdmin)
+    const isSuperAdmin = req.user.role === "admin";
+    if (!isOwner && !isAdmin && !isSuperAdmin)
       return res.status(403).json({ msg: "Not authorized" });
 
     const { title, description, tags, isPublic } = req.body;
@@ -105,7 +106,8 @@ exports.deleteResource = async (req, res) => {
     const group = await Group.findById(resource.group);
     const isOwner = resource.uploadedBy.toString() === req.user.id;
     const isAdmin = group && group.admin.toString() === req.user.id;
-    if (!isOwner && !isAdmin)
+    const isSuperAdmin = req.user.role === "admin";
+    if (!isOwner && !isAdmin && !isSuperAdmin)
       return res.status(403).json({ msg: "Not authorized" });
 
     await resource.deleteOne();
@@ -139,7 +141,7 @@ exports.togglePinResource = async (req, res) => {
     if (!resource) return res.status(404).json({ msg: "Resource not found" });
 
     const group = await Group.findById(resource.group);
-    if (!group || group.admin.toString() !== req.user.id)
+    if (!group || (group.admin.toString() !== req.user.id && req.user.role !== "admin"))
       return res.status(403).json({ msg: "Only admin can pin" });
 
     resource.isPinned = !resource.isPinned;
