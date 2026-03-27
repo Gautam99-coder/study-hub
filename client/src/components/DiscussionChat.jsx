@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
+import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { FiSend } from 'react-icons/fi';
 
@@ -12,6 +13,18 @@ const DiscussionChat = ({ groupId }) => {
   const scrollRef = useRef(null);
 
   useEffect(() => {
+    // Fetch chat history
+    const fetchHistory = async () => {
+      try {
+        const { data } = await api.get(`/messages/group/${groupId}`);
+        setMessages(data);
+        setTimeout(() => scrollRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+      } catch (err) {
+        console.error('Failed to load chat history', err);
+      }
+    };
+    if (user) fetchHistory();
+
     // Connect to Socket
     const socket = io('http://localhost:5000', {
       auth: { token } // Optional auth if backend verifies it
