@@ -17,7 +17,8 @@ const io = new Server(server, {
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 // DB Connection
 const connectDB = require("./config/db");
@@ -29,6 +30,8 @@ app.use("/api/groups", require("./routes/groups"));
 app.use("/api/resources", require("./routes/resources"));
 app.use("/api/comments", require("./routes/comments"));
 app.use("/api/messages", require("./routes/messages"));
+app.use("/api/categories", require("./routes/categories"));
+app.use("/api/contacts", require("./routes/contacts"));
 
 app.get("/", (req, res) => res.send("Study Hub API Running..."));
 
@@ -90,4 +93,19 @@ io.on("connection", (socket) => {
 });
 
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+server.listen(PORT, () => console.log(`✅ Server running on port ${PORT}`));
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n❌ Port ${PORT} is already in use.`);
+    console.error(`   Run: taskkill /IM node.exe /F   then restart.\n`);
+    process.exit(1);
+  } else {
+    throw err;
+  }
+});
+
+process.on('SIGTERM', () => { server.close(() => process.exit(0)); });
+process.on('SIGINT',  () => { server.close(() => process.exit(0)); });
+
