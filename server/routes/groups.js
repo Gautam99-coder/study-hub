@@ -9,7 +9,11 @@ const {
   updateGroup,
   deleteGroup,
   joinGroup,
-  leaveGroup
+  leaveGroup,
+  removeUser,
+  requestJoin,
+  acceptRequest,
+  rejectRequest
 } = require("../controllers/groupController");
 
 // GET /api/groups — public groups (search/filter)
@@ -35,5 +39,17 @@ router.post("/:id/join", auth, joinGroup);
 
 // POST /api/groups/:id/leave — leave a group
 router.post("/:id/leave", auth, leaveGroup);
+
+// POST /api/groups/:id/removeUser — remove user from group (admin only)
+router.post("/:id/removeUser", auth, removeUser);
+
+// POST /api/groups/:id/requestJoin — request to join private group
+router.post("/:id/requestJoin", auth, requestJoin);
+
+// POST /api/groups/:id/acceptRequest — accept join request (admin only)
+router.post("/:id/acceptRequest", auth, acceptRequest);
+
+// POST /api/groups/:id/rejectRequest — reject join request (admin only)
+router.post("/:id/rejectRequest", auth, rejectRequest);
 
 module.exports = router;
